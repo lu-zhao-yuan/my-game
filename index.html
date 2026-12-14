@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>白曜城下盟約｜P2P 線上對戰</title>
+<style>
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden;background:#0e1c20;color:#e7e6d7;font:15px/1.45 system-ui,"Microsoft JhengHei",sans-serif}
+body{display:flex;flex-direction:column}
+
+/* Slim Header */
+header{flex:none;display:flex;align-items:center;gap:9px;flex-wrap:wrap;padding:7px 16px;background:#132428;border-bottom:1px solid #354e4f;z-index:25}
+header b,h1,h2,h3{font-family:Georgia,"PMingLiU",serif}
+header b{letter-spacing:.1em;font-size:19px;color:#e9d5a8;white-space:nowrap}
+.worldBadge{font-size:13px;color:#e6d5ad;background:#1e363b;border:1px solid #415c5d;border-radius:999px;padding:2px 10px;white-space:nowrap}
+.netBadge{display:inline-flex;align-items:center;gap:6px;margin-right:auto;font-size:13px;padding:3px 10px;border-radius:999px;background:#1a2e33;border:1px solid #3f5c5d;color:#c7d8d0;white-space:nowrap}
+.netBadge .dot{width:9px;height:9px;border-radius:50%;background:#8ea39d;flex:none}
+.netBadge.connected{border-color:#5ea872;background:#183629;color:#c9f0d0}
+.netBadge.connected .dot{background:#5be382;box-shadow:0 0 8px #5be38299}
+.netBadge.waiting,.netBadge.connecting{border-color:#cfa253;background:#362d1b;color:#f7dfa2}
+.netBadge.waiting .dot,.netBadge.connecting .dot{background:#f0c259}
+.netBadge.disconnected,.netBadge.error{border-color:#c95c50;background:#3e1f20;color:#ffc4b8}
+.netBadge.disconnected .dot,.netBadge.error .dot{background:#f06558}
+.netBadge.hotseat{border-color:#6ca6c2;background:#193240;color:#c8e7f5}
+.netBadge.hotseat .dot{background:#72c7eb}
+
+/* Base Controls */
+button,select,input,textarea{border:1px solid #476360;background:#233b3f;color:#f1ecd8;border-radius:6px;padding:5px 11px;font:inherit;transition:background .15s,border-color .15s}
+button,select{cursor:pointer}
+input,textarea{background:#122427;width:100%}
+textarea{resize:vertical;font-family:ui-monospace,Consolas,monospace;font-size:12px}
+button:hover:enabled{border-color:#d4b374;background:#325152}
+button:disabled{opacity:.44;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid #f0c975;outline-offset:1px}
+.gold{background:#c9a564;color:#152427;border-color:#e2c282;font-weight:700}
+.gold:hover:enabled{background:#dbba7c;border-color:#f0d49a}
+.danger{background:#5a2625;color:#ffd0c2;border-color:#a54f49}
+.danger:hover:enabled{background:#73302e;border-color:#d96d64}
+#lobbyBtn{background:#e2bd7e;color:#17272a;border-color:#f0d29c;font-weight:700}
+#lobbyBtn:hover:enabled{background:#eed099}
+h1,h2,h3,p{margin:0}
+h2{font-size:21px;color:#f2d8a2}
+h3{font-size:15px;color:#eace9a;margin:10px 0 5px}
+.sub,small{color:#a8bab2}
+.sub{font-size:13px}
+summary{cursor:pointer;color:#e6cf9c}
+
+/* Main Full-Viewport Map Stage */
+main{flex:1;min-height:0;display:flex;flex-direction:column;padding:0}
+.layout{flex:1;min-height:0;display:flex;position:relative}
+.board{position:relative;flex:1;min-height:0;width:100%;height:100%;background:#111a1e;overflow:hidden}
+.scroll{position:absolute;inset:0;overflow:auto;background:#111a1e;user-select:none;overscroll-behavior:contain}
+.scroll svg{display:block;width:100%;min-width:0;height:auto;margin:0 auto}
+.scroll[style*="grabbing"] *{cursor:grabbing}
+.atlas .unitLabel{font-size:12px;stroke-width:3px}
+.atlas .cell:focus{outline:none}
+
+/* Map SVG Interactions */
+.cell{cursor:pointer}
+.cell:hover .tile,.cell:focus-visible .tile{stroke:#fff;stroke-width:2}
+.unitLabel{paint-order:stroke;stroke:#253331;stroke-width:2;font-weight:700}
+.banner,[data-faction]{cursor:pointer}
+.banner:hover .bannerBox{stroke:#f2d28b;stroke-width:2.6}
+.attackMark{pointer-events:none}
+
+/* Top Floating Map HUD */
+#mapTopHud{position:absolute;top:10px;left:12px;right:12px;z-index:16;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;pointer-events:none;transition:left .22s ease}
+.board.drawer-open #mapTopHud{left:348px}
+.hudPill{pointer-events:auto;display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:5px 10px;background:rgba(14,29,33,.9);backdrop-filter:blur(8px);border:1px solid rgba(201,165,100,.42);border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.38);font-variant-numeric:tabular-nums}
+#stats{max-width:100%}
+.hudChip{display:inline-flex;align-items:center;gap:5px;padding:2px 7px;border-radius:6px;background:rgba(30,54,58,.78);border:1px solid rgba(105,142,140,.35);font-size:13px;color:#efe6cc;white-space:nowrap}
+.hudChip.factionChip{background:rgba(39,58,61,.92);border-color:rgba(201,165,100,.5);font-weight:700}
+.hudChip.myTurnChip{background:#4c3d1d;border-color:#e8c474;color:#fff0bd;font-weight:700}
+.hudChip.waitTurnChip{background:#24353c;border-color:#688894;color:#c3dae3;font-weight:700}
+.hudChip.warn{border-color:#d98a4a;background:rgba(79,48,25,.78)}
+.hudChip.dangerChip{border-color:#d95e52;background:rgba(88,31,30,.82)}
+.hudIcon{width:15px;height:15px;flex:none;display:block}
+.hudVal{font-weight:700;color:#fff4d8}
+.hudDelta{font-size:12px;color:#93dca0}
+.hudDelta.neg{color:#f5a594}
+.hudSub{font-size:12px;color:#b8ccc4}
+.mapTools{padding:4px 8px;gap:5px}
+.mapTools button{padding:3px 9px;font-size:13px}
+.mapTools select{padding:3px 7px;font-size:13px;max-width:165px}
+#zoom{font-size:12px;color:#dfd4b6;min-width:40px;text-align:center}
+
+/* Center-Bottom Turn / Toast Banner */
+#turnBanner{position:absolute;left:50%;bottom:66px;transform:translateX(-50%);z-index:17;display:inline-flex;align-items:center;gap:8px;padding:7px 16px;border-radius:999px;background:rgba(16,32,36,.94);backdrop-filter:blur(8px);border:1px solid #c9a564;box-shadow:0 8px 24px rgba(0,0,0,.48);font-size:14px;font-weight:700;color:#f8e2ac;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+#turnBanner.wait{border-color:#6c90a1;color:#cce2eb}
+#turnBanner.victory{border-color:#f0c966;background:#3a2f15f2;color:#fff2bd;pointer-events:auto}
+#turnBanner[hidden]{display:none}
+
+/* Left Full-Height Drawer */
+#leftDrawer{position:absolute;top:0;left:0;bottom:0;width:336px;max-width:90vw;height:100%;z-index:22;display:flex;flex-direction:column;background:rgba(15,30,34,.95);backdrop-filter:blur(10px);border-right:1px solid rgba(201,165,100,.48);box-shadow:10px 0 32px rgba(0,0,0,.5);transform:translateX(-104%);opacity:0;pointer-events:none;transition:transform .22s ease,opacity .18s ease}
+#leftDrawer.open{transform:translateX(0);opacity:1;pointer-events:auto}
+.drawerHead{flex:none;display:flex;align-items:center;justify-content:flex-start;gap:10px;padding:12px 14px 10px;background:rgba(21,42,46,.92);border-bottom:1px solid #355050}
+.drawerFlag{flex:none;display:flex;align-items:center}
+.drawerFlag[hidden]{display:none}
+.drawerTitleWrap{min-width:0;flex:1}
+.drawerTitleWrap h2{font-size:20px;line-height:1.25;margin-top:2px;color:#f5dba2;word-break:break-word}
+.drawerTabs{flex:none;display:flex;gap:6px;padding:8px 14px 0;background:rgba(18,36,40,.75)}
+.drawerTabs[hidden]{display:none}
+.drawerTabs button{flex:1;padding:5px 8px;font-size:13px;background:#1c3337;border-color:#3a5655}
+.drawerTabs button.active{background:#c9a564;color:#152427;border-color:#e4c587;font-weight:700}
+.drawerMeta{flex:none;padding:9px 14px;border-bottom:1px solid #2e4849;background:rgba(17,34,38,.7)}
+#detail{font-size:13px;color:#cddbd4;line-height:1.5}
+#feedback{color:#f4d48e;font-size:13px;margin-top:5px}
+#feedback:empty{display:none}
+#commands{flex:1;min-height:0;overflow-y:auto;padding:12px 14px;scrollbar-width:thin;scrollbar-color:#b8975b #132528}
+#commands::-webkit-scrollbar,.modalScroll::-webkit-scrollbar,.dlgBody::-webkit-scrollbar,.popScroll::-webkit-scrollbar{width:8px;height:8px}
+#commands::-webkit-scrollbar-track,.modalScroll::-webkit-scrollbar-track,.dlgBody::-webkit-scrollbar-track,.popScroll::-webkit-scrollbar-track{background:#122427;border-radius:6px}
+#commands::-webkit-scrollbar-thumb,.modalScroll::-webkit-scrollbar-thumb,.dlgBody::-webkit-scrollbar-thumb,.popScroll::-webkit-scrollbar-thumb{background:#9f8452;border-radius:6px;border:1px solid #122427}
+#commands::-webkit-scrollbar-thumb:hover,.modalScroll::-webkit-scrollbar-thumb:hover,.dlgBody::-webkit-scrollbar-thumb:hover,.popScroll::-webkit-scrollbar-thumb:hover{background:#cfa966}
+#commands button{margin:4px 5px 4px 0}
+.drawerFoot{flex:none;display:flex;flex-wrap:wrap;gap:6px;padding:10px 14px;background:rgba(19,38,42,.95);border-top:1px solid #355050}
+.drawerFoot[hidden]{display:none}
+.drawerFoot button{flex:1 1 auto}
+
+/* Center-Edge Arrow Handle */
+.drawerArrow,#drawerTab{position:absolute;top:50%;transform:translateY(-50%);width:26px;height:68px;padding:0;display:grid;place-items:center;border-radius:0 9px 9px 0;border:1px solid rgba(201,165,100,.52);border-left:none;background:rgba(17,34,38,.94);color:#f3d796;font-size:14px;box-shadow:5px 0 16px rgba(0,0,0,.42)}
+.drawerArrow{left:100%;z-index:23}
+#drawerTab{left:0;z-index:15}
+.drawerArrow:hover,#drawerTab:hover{background:#2a4a50;border-color:#e4c380;color:#fff2cc}
+.board.drawer-open #drawerTab{display:none}
+
+.iconClose{flex:none;width:28px;height:28px;padding:0;border-radius:6px;font-size:18px;line-height:1;display:grid;place-items:center;background:#22383c;color:#e7e6d7;border:1px solid #486466}
+.iconClose:hover{background:#345257;border-color:#d4b374}
+
+/* Bottom-Right Floating Command Dock */
+#mapBottomDock{position:absolute;right:12px;bottom:12px;z-index:18;display:flex;align-items:center;gap:6px;padding:6px 8px;background:rgba(14,29,33,.9);backdrop-filter:blur(8px);border:1px solid rgba(201,165,100,.42);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+.switch{display:flex;gap:4px}
+.switch button{padding:5px 10px;font-size:13px}
+.switch [aria-pressed=true]{background:#dfbf83;color:#18282a;border-color:#eed39b;font-weight:700}
+#end{padding:6px 14px;font-size:14px}
+.chatBadge{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;margin-left:4px;border-radius:999px;background:#d94e3f;color:#fff;font-size:11px;font-weight:700}
+.chatBadge[hidden]{display:none}
+
+/* Floating Popovers for Log, Legend & Chat */
+.mapPop{position:absolute;right:12px;bottom:64px;z-index:21;width:min(368px,92vw);max-height:50vh;display:flex;flex-direction:column;background:rgba(16,32,36,.96);backdrop-filter:blur(8px);border:1px solid #c9a564;border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.5);overflow:hidden}
+.mapPop[hidden]{display:none}
+.popHead{flex:none;display:flex;align-items:center;justify-content:space-between;padding:8px 12px;background:#1a3338;border-bottom:1px solid #355050}
+.popHead b{color:#f3d598;font-size:14px}
+.popScroll{flex:1;min-height:0;overflow-y:auto;padding:10px 12px}
+.log{font-size:13px;color:#b8c8c0;margin:0;padding-left:18px;line-height:1.55}
+.legend{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:6px 8px;font-size:13px}
+.legendItem{display:inline-flex;align-items:center;gap:6px;padding:4px 7px;border-radius:6px;background:rgba(25,46,50,.78);border:1px solid rgba(90,124,122,.35);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.legendSwatch{width:10px;height:10px;border-radius:2px;flex:none;border:1px solid rgba(255,255,255,.35)}
+
+/* Chat Popover */
+.chatList{display:flex;flex-direction:column;gap:7px;min-height:120px}
+.chatMsg{padding:6px 9px;border-radius:8px;background:#1a3438;border:1px solid #355052;font-size:13px;line-height:1.45;word-break:break-word}
+.chatMsg.mine{background:#233e3a;border-color:#597f6c;align-self:flex-end;max-width:88%}
+.chatMsg.peer{background:#1b313b;border-color:#496b7d;align-self:flex-start;max-width:88%}
+.chatMsg.sys{background:transparent;border:none;color:#9eb5ad;font-size:12px;text-align:center;padding:2px 4px}
+.chatMsg small{display:block;font-size:11px;color:#a5bbb2;margin-bottom:2px}
+.chatQuick{display:flex;flex-wrap:wrap;gap:4px;padding:6px 10px;border-top:1px solid #2c4648;background:#14282b}
+.chatQuick button{font-size:12px;padding:2px 7px;background:#1e383c}
+.chatForm{display:flex;gap:6px;padding:8px 10px;border-top:1px solid #355050;background:#152a2e}
+.chatForm input{flex:1;padding:5px 8px;font-size:13px}
+.chatForm button{flex:none;padding:5px 12px;font-size:13px}
+
+/* Country Flag Art Styling */
+.flagImg{display:inline-block;object-fit:cover;border-radius:3px;border:1px solid rgba(255,244,216,.42);box-shadow:0 1px 4px rgba(0,0,0,.48);vertical-align:middle;flex:none;background:#16262a}
+.flagXs{width:20px;height:13px}
+.flagSm{width:24px;height:15px}
+.flagMd{width:28px;height:18px}
+.flagLg{width:42px;height:26px;border-radius:4px}
+.flagBanner{width:100%;max-width:236px;aspect-ratio:16/10;object-fit:cover;border-radius:8px;border:2px solid rgba(226,194,130,.58);box-shadow:0 8px 22px rgba(0,0,0,.48);display:block;margin:0 auto 10px}
+.battleSideTitle{display:flex;align-items:center;gap:8px;min-width:0}
+.battleSideTitle b{font-size:15.5px;color:#f7ecd2}
+.battleColorBar{width:4px;height:20px;border-radius:2px;flex:none}
+
+/* Drawer Info Cards */
+.statStrip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0 0 10px}
+.statBox{background:#162d31;border:1px solid #345050;border-radius:6px;padding:6px 8px;text-align:center}
+.statBox small{display:block;font-size:11px;color:#9eb3aa}
+.statBox b{font-size:14px;color:#f5dfa8}
+.infoCard{background:#162d31;border:1px solid #365252;border-radius:8px;padding:10px 11px;margin-bottom:10px}
+.infoCard p{margin:4px 0;font-size:13px}
+.actionGroup{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.actionGroup button{flex:1 1 calc(50% - 6px);margin:0 !important;padding:7px 9px;font-size:13.5px}
+.troop{display:flex;align-items:flex-start;gap:8px;border:1px solid #355050;background:#162d31;border-radius:8px;padding:8px;margin-bottom:7px}
+.troop small{display:block;font-size:12px;line-height:1.45}
+.troop button{font-size:12px;padding:2px 7px;margin:4px 4px 0 0}
+.troopMain{flex:1;min-width:0}
+
+/* Centered Dialog & Modals */
+dialog{position:relative;color:#e7e6d7;background:#1a3034;border:1px solid #b59e6d;border-radius:12px;width:min(580px,94vw);max-height:90vh;padding:0;box-shadow:0 20px 60px rgba(0,0,0,.72)}
+dialog[open]{display:flex;flex-direction:column;overflow:hidden}
+dialog.wide{width:min(920px,95vw)}
+dialog.modalLarge{width:min(1020px,95vw);height:min(86vh,780px)}
+dialog::backdrop{background:rgba(5,16,19,.76);backdrop-filter:blur(3px)}
+dialog p{margin:8px 0}
+dialog button{margin:3px}
+.dlgClose{position:absolute;top:11px;right:13px;width:32px;height:32px;padding:0;margin:0;border-radius:7px;font-size:21px;line-height:1;display:grid;place-items:center;background:#243c40;color:#f2ebd7;border:1px solid #4e6c6e;cursor:pointer;z-index:10}
+.dlgClose:hover{background:#35565b;border-color:#e0be7c}
+.dlgBody{flex:1;min-height:0;overflow-y:auto;padding:20px 24px;scrollbar-width:thin;scrollbar-color:#b8975b #122427}
+.dlgBody.modalLayout{overflow:hidden;padding:0;display:flex;flex-direction:column}
+.modalHead{flex:none;padding:16px 56px 12px 22px;background:#15292d;border-bottom:1px solid #355050}
+.modalHead h2{margin:0;font-size:21px;color:#f6d899}
+.modalSub{display:flex;flex-wrap:wrap;gap:8px;margin-top:7px;font-size:13px;color:#bdd0c7}
+.modalPill{background:#213a3f;border:1px solid #3f5c5b;border-radius:999px;padding:2px 10px;color:#efe3c1}
+.modalTabs{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.modalTabs button{margin:0;padding:5px 12px;font-size:13px;background:#1f383c;border-color:#3f5c5c}
+.modalTabs button.active{background:#c9a564;color:#152427;border-color:#e6c789;font-weight:700}
+.modalScroll{flex:1;min-height:0;overflow-y:auto;padding:16px 22px;scrollbar-width:thin;scrollbar-color:#c9a564 #122427}
+.dlgFoot{flex:none;display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:8px;padding:11px 22px;background:#14272a;border-top:1px solid #355050}
+.dlgFoot[hidden]{display:none}
+.dlgFoot button{margin:0}
+
+/* Lobby Styling */
+.lobbyGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:stretch}
+.lobbyBox{background:#132629;border:1px solid #3c5756;border-radius:10px;padding:15px;display:flex;flex-direction:column;gap:10px}
+.lobbyBox h3{margin:0;font-size:17px;color:#f5d896}
+.sideChoices{display:grid;grid-template-columns:1fr;gap:7px}
+.sideOpt{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;background:#193135;border:1px solid #3c5858;cursor:pointer;font-size:13.5px}
+.sideOpt:hover{border-color:#cfa966}
+.sideOpt input{width:auto;margin:0;accent-color:#dfb76b}
+.sideOpt b{color:#f6e2b4;display:block}
+.sideOpt small{color:#a8beb5;font-size:12px}
+.roomCodeBox{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-radius:8px;background:#0f2023;border:1px dashed #cfa863}
+.roomCodeVal{font-family:ui-monospace,Consolas,monospace;font-size:22px;font-weight:800;letter-spacing:.12em;color:#ffe6a1}
+.btnRow{display:flex;flex-wrap:wrap;gap:6px}
+.btnRow button{flex:1 1 auto;margin:0}
+.lobbyStatus{padding:9px 12px;border-radius:8px;background:#162d31;border:1px solid #3d5a5b;font-size:13px;color:#d6e4dc}
+.lobbyStatus.ok{border-color:#5ba872;background:#163326;color:#c7f2ce}
+.lobbyStatus.err{border-color:#c95e50;background:#3a1d1f;color:#ffc8bc}
+.lobbyStatus.wait{border-color:#cfa253;background:#332a19;color:#fae0a2}
+
+/* Recruit / Build / Gear / General Card Grids */
+.modalGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(285px,1fr));gap:11px}
+.opCard{display:flex;flex-direction:column;gap:6px;padding:12px;border-radius:9px;background:#14282b;border:1px solid #3b5756}
+.opCard.locked{opacity:.72;border-style:dashed}
+.opCardHead{display:flex;align-items:center;gap:8px}
+.opCardHead b{font-size:15px;color:#f5dfa8}
+.opTier{margin-left:auto;font-size:11px;padding:2px 7px;border-radius:4px;background:#243f43;color:#cddbd4;white-space:nowrap}
+.opTier.fortTag{background:#4f3e22;color:#f5d58c}
+.opTier.civTag{background:#234650;color:#b8e6f0}
+.opStats{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;background:#102124;border-radius:6px;padding:5px 4px;text-align:center;font-size:12px}
+.opStats span{display:block;font-size:10px;color:#93aba2}
+.opStats b{color:#f0e4c6}
+.opCard small{display:block;font-size:12px;line-height:1.45;color:#b8c8c0}
+.opCardFoot{margin-top:auto;padding-top:6px}
+.opCardFoot button{width:100%;margin:0;padding:6px 10px;font-size:13px}
+.buildIcon{width:34px;height:34px;border-radius:8px;background:#223c40;border:1px solid #486464;display:grid;place-items:center;font-size:18px;flex:none}
+
+/* Side-by-Side Battle Preview Modal */
+.battleCompare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+.battleSide{border-radius:10px;padding:13px;background:#132629;border:1px solid #3f5958;display:flex;flex-direction:column;gap:8px}
+.battleSide.allySide{border-top:3px solid #6ec282}
+.battleSide.enemySide{border-top:3px solid #e06c5d}
+.battleSideHead{display:flex;justify-content:space-between;align-items:center;gap:8px;padding-bottom:8px;border-bottom:1px solid #2e4849}
+.battleSideHead b{font-size:16px}
+.sideBadge{font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px}
+.allySide .sideBadge{background:#214a32;color:#b8ebb4}
+.enemySide .sideBadge{background:#5a2524;color:#ffc4b4}
+.battleMeta{font-size:13px;color:#c3d4cb;background:#193236;border-radius:6px;padding:6px 9px}
+.battleDetails{margin-top:14px;padding:10px 12px;background:#132629;border:1px solid #385150;border-radius:8px}
+.battleDetails p{margin:5px 0;font-size:13px;color:#c7d5cd}
+.battleTag{font-size:12px;padding:2px 8px;border-radius:5px;background:#274246;color:#f3d796;border:1px solid #4e6964}
+
+/* Layered HP Preview Bars */
+.survivor{display:flex;align-items:center;gap:9px;padding:6px 8px;border-radius:7px;background:#183135;border:1px solid #324e4e}
+.survivor>div{flex:1;min-width:0}
+.survivor small{display:block;font-size:12px;color:#cad7cf}
+.survivor.dead{opacity:.68;border-style:dashed;border-color:#8a4540}
+.hpBar{position:relative;height:10px;border-radius:4px;background:#1e3033;border:1px solid #3f5856;overflow:hidden;margin-top:4px}
+.hpPrev{position:absolute;left:0;top:0;bottom:0;background:#ede4c86e}
+.hpNow{position:absolute;left:0;top:0;bottom:0;background:#74c97e}
+.hpNow.low{background:#e2a452}
+.hpNow.crit{background:#d96459}
+.hpGain{position:absolute;left:0;top:0;bottom:0;background:#7ef0aeaa}
+.hpDelta{font-size:12px;margin-left:5px;color:#f3b39f;font-weight:700}
+.hpDelta.heal{color:#9be8ad}
+.wallPreview{margin-top:6px;padding:8px 10px;border-radius:7px;background:#1a3337;border:1px solid #48625e}
+
+@media(max-width:860px){
+  .board.drawer-open #mapTopHud{left:12px}
+  .battleCompare,.lobbyGrid{grid-template-columns:1fr}
+  header{gap:6px;padding:6px 10px}
+  header b{font-size:17px}
+}
+</style>
+</head>
+<body>
+<header>
+  <b>♜ 白曜城下盟約</b>
+  <span class="worldBadge">新曆 72 年 · 西冠獨立戰爭</span>
+  <span class="netBadge" id="netBadge"><span class="dot"></span><span id="netBadgeText">未連線</span></span>
+  <button id="lobbyBtn">連線大廳</button>
+  <button id="rematchBtn" hidden>請求再戰</button>
+  <button id="guide">玩法與兵種</button>
+</header>
+
+<main>
+  <div class="layout">
+    <div class="board" id="board">
+      <div class="scroll" title="滾輪縮放 · 按住右鍵拖曳">
+        <svg id="map" viewBox="0 0 2250 1320" role="group" aria-label="白曜城下盟約六角戰場"></svg>
+      </div>
+
+      <!-- Top Floating Map HUD -->
+      <div id="mapTopHud">
+        <div class="hudPill" id="stats" aria-label="回合與資源資訊"></div>
+        <div class="hudPill mapTools">
+          <select id="jump" aria-label="定位城市"></select>
+          <button id="overview">全圖</button>
+          <button id="homeCity">首城</button>
+          <button id="less" aria-label="縮小地圖">−</button>
+          <span id="zoom"></span>
+          <button id="more" aria-label="放大地圖">＋</button>
+        </div>
+      </div>
+
+      <!-- Turn Status Pill -->
+      <div id="turnBanner" hidden></div>
+
+      <!-- Left-Edge Arrow Tab to Reopen Info Drawer -->
+      <button id="drawerTab" type="button" aria-label="展開資訊面板" title="展開資訊面板">▶</button>
+
+      <!-- Left Full-Height Information Drawer -->
+      <aside id="leftDrawer" aria-label="部隊與城市資訊面板">
+        <button id="closeDrawer" class="drawerArrow" type="button" aria-label="收起資訊面板" title="收起資訊面板">◀</button>
+        <div class="drawerHead">
+          <div id="drawerFlag" class="drawerFlag" hidden></div>
+          <div class="drawerTitleWrap">
+            <div class="sub" id="region"></div>
+            <h2 id="place"></h2>
+          </div>
+        </div>
+        <div class="drawerTabs" id="drawerTabs" hidden></div>
+        <div class="drawerMeta">
+          <p id="detail"></p>
+          <div id="feedback" role="status"></div>
+        </div>
+        <section id="commands"></section>
+        <div class="drawerFoot" id="drawerFoot" hidden></div>
+      </aside>
+
+      <!-- Bottom-Right Floating Command Dock -->
+      <div id="mapBottomDock">
+        <nav class="switch">
+          <button id="unitView">單位操作</button>
+          <button id="factionView">勢力模式</button>
+        </nav>
+        <button id="chatBtn" type="button">聊天<span class="chatBadge" id="chatUnread" hidden>0</span></button>
+        <button id="legendBtn" type="button">圖例</button>
+        <button id="logBtn" type="button">戰報</button>
+        <button class="gold" id="end">結束回合</button>
+      </div>
+
+      <!-- Floating Chat Popover -->
+      <div class="mapPop" id="chatPop" hidden>
+        <div class="popHead">
+          <b>對戰聊天室</b>
+          <button class="iconClose" type="button" data-close-pop="chatPop" aria-label="關閉聊天室">×</button>
+        </div>
+        <div class="popScroll">
+          <div class="chatList" id="chatList"></div>
+        </div>
+        <div class="chatQuick" id="chatQuick">
+          <button type="button" data-quick="開局請指教！">開局請指教</button>
+          <button type="button" data-quick="好棋！">好棋！</button>
+          <button type="button" data-quick="稍等我思考一下">稍等思考</button>
+          <button type="button" data-quick="打完再來一局？">再來一局？</button>
+        </div>
+        <form class="chatForm" id="chatForm">
+          <input id="chatInput" type="text" maxlength="160" placeholder="輸入訊息並按 Enter 傳送…">
+          <button type="submit" class="gold">傳送</button>
+        </form>
+      </div>
+
+      <!-- Floating Legend Popover -->
+      <div class="mapPop" id="legendPop" hidden>
+        <div class="popHead">
+          <b>勢力圖例</b>
+          <button class="iconClose" type="button" data-close-pop="legendPop" aria-label="關閉圖例">×</button>
+        </div>
+        <div class="popScroll">
+          <div class="legend" id="legend"></div>
+        </div>
+      </div>
+
+      <!-- Floating Battle Log Popover -->
+      <div class="mapPop" id="logPop" hidden>
+        <div class="popHead">
+          <b>近期戰報</b>
+          <button class="iconClose" type="button" data-close-pop="logPop" aria-label="關閉戰報">×</button>
+        </div>
+        <div class="popScroll">
+          <ul class="log" id="log"></ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<dialog id="dlg">
+  <button id="dlgX" class="dlgClose" type="button" aria-label="關閉">×</button>
+  <div id="body" class="dlgBody"></div>
+  <div id="dlgFoot" class="dlgFoot"><button id="close">返回戰局</button></div>
+</dialog>
+
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="engine.js?v=1"></script>
+<script src="p2p.js?v=1"></script>
+<script src="game.js?v=1"></script>
+</body>
+</html>
